@@ -57,7 +57,7 @@ const photo=document.getElementById("photo");
 const preview=document.getElementById("preview");
 const canvas=document.getElementById("canvas");
 const ctx=canvas.getContext("2d");
-let image=null, videoBlob=null;
+let image=null,videoBlob=null;
 
 photo.addEventListener("change",()=>{
  const file=photo.files[0];
@@ -71,14 +71,54 @@ photo.addEventListener("change",()=>{
  image.src=URL.createObjectURL(file);
 });
 
-function makeVideo(){
+function createMusic(audioCtx){
+ const duration=15;
+ const rate=audioCtx.sampleRate;
+ const buffer=audioCtx.createBuffer(1,rate*duration,rate);
+ const data=buffer.getChannelData(0);
+
+ for(let i=0;i<data.length;i++){
+  const t=i/rate;
+  const beat=t%0.5;
+  let sound=0;
+
+  // Deep electronic bass kick
+  if(beat<0.18){
+   const phase=2*Math.PI*(55*beat+1.4*(1-Math.exp(-beat*20)));
+   sound+=Math.sin(phase)*Math.exp(-beat*19)*0.75;
+  }
+
+  // Snare rhythm
+  const snare=t%1;
+  if(snare>0.5&&snare<0.62){
+   sound+=(Math.random()*2-1)*Math.exp(-(snare-0.5)*55)*0.20;
+  }
+
+  // Fast electronic hi-hat
+  const hat=t%0.25;
+  if(hat<0.025){
+   sound+=(Math.random()*2-1)*Math.exp(-hat*150)*0.09;
+  }
+
+  // Low electronic bass
+  sound+=Math.sin(2*Math.PI*82*t)*0.12;
+
+  // Short fade at the end
+  const fade=Math.min(1,(duration-t)/0.5);
+  data[i]=Math.max(-1,Math.min(1,sound*fade));
+ }
+ return buffer;
+}
+
+async function makeVideo(){
  if(!image){
   alert("Bitte zuerst ein Produktfoto auswählen.");
   return;
  }
- if(!canvas.captureStream || !window.MediaRecorder){
+
+ if(!canvas.captureStream||!window.MediaRecorder){
   document.getElementById("status").textContent=
-  "Dein Browser unterstützt den Videoexport leider nicht. Bitte versuche es in Safari.";
+  "Videoexport wird von diesem Browser nicht unterstützt.";
   return;
  }
 
@@ -87,126 +127,166 @@ function makeVideo(){
  const name=document.getElementById("product").value||"Produkt";
  const benefit=document.getElementById("benefit").value;
  const style=document.getElementById("style").value;
+
  const colors={
   purple:["#a94cff","#e6c6ff"],
   gold:["#d6a542","#fff0b0"],
   blue:["#36aaff","#c5efff"]
  };
  const glow=colors[style];
- const stream=canvas.captureStream(24);
- let options={};
- if(MediaRecorder.isTypeSupported("video/mp4")){
-  options.mimeType="video/mp4";
- }else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9")){
-  options.mimeType="video/webm;codecs=vp9";
- }else if(MediaRecorder.isTypeSupported("video/webm")){
-  options.mimeType="video/webm";
- }
- let recorder;
+
+ let audioCtx;
+ let stream;
+
  try{
-  recorder=new MediaRecorder(stream,options);
- }catch(e){
-  status.textContent="Videoexport auf diesem Gerät nicht verfügbar.";
-  return;
- }
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)throw new Error("Audio nicht verfügbar");
 
- const chunks=[];
- recorder.ondataavailable=e=>{
-  if(e.data && e.data.size)chunks.push(e.data);
- };
- recorder.onstop=()=>{
-  videoBlob=new Blob(chunks,{type:recorder.mimeType});
-  save.style.display="block";
-  status.textContent="Fertig! Dein 15-Sekunden-Video ist bereit.";
-  stream.getTracks().forEach(t=>t.stop());
- };
- recorder.start();
+  audioCtx=new AudioContextClass();
+  await audioCtx.resume();
 
- const W=720,H=1280;
- const duration=15000;
- const start=performance.now();
+  const music=createMusic(audioCtx);
+  const source=audioCtx.createBufferSource();
+  const volume=audioCtx.createGain();
+  const destination=audioCtx.createMediaStreamDestination();
 
- function draw(now){
-  const t=Math.min((now-start)/duration,1);
-  ctx.fillStyle="#100b20";
-  ctx.fillRect(0,0,W,H);
+  source.buffer=music;
+  volume.gain.value=0.65;
+  source.connect(volume);
+  volume.connect(destination);
 
-  // Soft background glow
-  const bg=ctx.createRadialGradient(360,570,80,360,570,700);
-  bg.addColorStop(0,glow[0]);
-  bg.addColorStop(1,"#100b20");
-  ctx.globalAlpha=.22;
-  ctx.fillStyle=bg;
-  ctx.fillRect(0,0,W,H);
-  ctx.globalAlpha=1;
+  stream=canvas.captureStream(24);
+  stream.addTrack(destination.stream.getAudioTracks()[0]);
 
-  // Original photo stays still
-  const scale=Math.min(620/image.width,850/image.height);
-  const iw=image.width*scale;
-  const ih=image.height*scale;
-  ctx.drawImage(image,(W-iw)/2,190+(850-ih)/2,iw,ih);
-
-  // Moving light particles around the product
-  for(let i=0;i<35;i++){
-   const x=(i*137+now*.035)%W;
-   const y=(i*197+now*.055)%H;
-   const alpha=.25+.65*Math.abs(Math.sin(now*.002+i));
-   ctx.globalAlpha=alpha;
-   ctx.fillStyle=glow[1];
-   ctx.beginPath();
-   ctx.arc(x,y,1.5+(i%3),0,Math.PI*2);
-   ctx.fill();
+  let options={};
+  if(MediaRecorder.isTypeSupported("video/mp4")){
+   options.mimeType="video/mp4";
+  }else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9")){
+   options.mimeType="video/webm;codecs=vp9";
+  }else if(MediaRecorder.isTypeSupported("video/webm")){
+   options.mimeType="video/webm";
   }
-  ctx.globalAlpha=1;
 
-  // Moving light beam
-  const beamX=(now*.12)%(W+300)-150;
-  const beam=ctx.createLinearGradient(beamX-80,0,beamX+80,0);
-  beam.addColorStop(0,"transparent");
-  beam.addColorStop(.5,glow[1]);
-  beam.addColorStop(1,"transparent");
-  ctx.globalAlpha=.16;
-  ctx.fillStyle=beam;
-  ctx.fillRect(0,150,W,900);
-  ctx.globalAlpha=1;
+  const recorder=new MediaRecorder(stream,options);
+  const chunks=[];
 
-  // Ad text
-  ctx.textAlign="center";
-  ctx.fillStyle=glow[1];
-  ctx.font="bold 38px Arial";
-  ctx.fillText(name.toUpperCase(),360,1050);
-  ctx.fillStyle="white";
-  ctx.font="26px Arial";
-  if(benefit){
-   const words=benefit.split(" ");
-   let line="", y=1100;
-   for(const word of words){
-    if(ctx.measureText(line+" "+word).width>620){
-     ctx.fillText(line,360,y);
-     y+=36;line=word;
-    }else line+=(line?" ":"")+word;
+  recorder.ondataavailable=e=>{
+   if(e.data&&e.data.size)chunks.push(e.data);
+  };
+
+  recorder.onerror=()=>{
+   status.textContent="Fehler beim Videoexport. Bitte erneut versuchen.";
+  };
+
+  recorder.onstop=()=>{
+   videoBlob=new Blob(chunks,{type:recorder.mimeType});
+   save.style.display="block";
+   status.textContent="Fertig! Dein Video mit Musik ist bereit.";
+   stream.getTracks().forEach(track=>track.stop());
+   audioCtx.close();
+  };
+
+  const W=720,H=1280;
+  const duration=15000;
+  const start=performance.now();
+
+  function draw(now){
+   const t=Math.min((now-start)/duration,1);
+
+   ctx.fillStyle="#100b20";
+   ctx.fillRect(0,0,W,H);
+
+   const bg=ctx.createRadialGradient(360,570,80,360,570,700);
+   bg.addColorStop(0,glow[0]);
+   bg.addColorStop(1,"#100b20");
+   ctx.globalAlpha=.22;
+   ctx.fillStyle=bg;
+   ctx.fillRect(0,0,W,H);
+   ctx.globalAlpha=1;
+
+   // Original product photo stays still
+   const scale=Math.min(620/image.width,850/image.height);
+   const iw=image.width*scale;
+   const ih=image.height*scale;
+   ctx.drawImage(image,(W-iw)/2,190+(850-ih)/2,iw,ih);
+
+   // Moving light particles
+   for(let i=0;i<35;i++){
+    const x=(i*137+now*.035)%W;
+    const y=(i*197+now*.055)%H;
+    const alpha=.25+.65*Math.abs(Math.sin(now*.002+i));
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=glow[1];
+    ctx.beginPath();
+    ctx.arc(x,y,1.5+(i%3),0,Math.PI*2);
+    ctx.fill();
    }
-   if(line)ctx.fillText(line,360,y);
-  }else{
-   ctx.fillText("Professionelle Autopflege",360,1100);
-  }
-  ctx.fillStyle=glow[1];
-  ctx.font="bold 25px Arial";
-  ctx.fillText("777 AI  ·  PREMIUM VIDEO",360,1225);
+   ctx.globalAlpha=1;
 
-  if(t<1){
-   requestAnimationFrame(draw);
-  }else{
-   recorder.stop();
+   // Moving light beam
+   const beamX=(now*.12)%(W+300)-150;
+   const beam=ctx.createLinearGradient(beamX-80,0,beamX+80,0);
+   beam.addColorStop(0,"transparent");
+   beam.addColorStop(.5,glow[1]);
+   beam.addColorStop(1,"transparent");
+   ctx.globalAlpha=.16;
+   ctx.fillStyle=beam;
+   ctx.fillRect(0,150,W,900);
+   ctx.globalAlpha=1;
+
+   // Advertising text
+   ctx.textAlign="center";
+   ctx.fillStyle=glow[1];
+   ctx.font="bold 38px Arial";
+   ctx.fillText(name.toUpperCase(),360,1050);
+
+   ctx.fillStyle="white";
+   ctx.font="26px Arial";
+
+   if(benefit){
+    const words=benefit.split(" ");
+    let line="",y=1100;
+    for(const word of words){
+     if(ctx.measureText(line+" "+word).width>620){
+      ctx.fillText(line,360,y);
+      y+=36;
+      line=word;
+     }else{
+      line+=(line?" ":"")+word;
+     }
+    }
+    if(line)ctx.fillText(line,360,y);
+   }else{
+    ctx.fillText("Professionelle Autopflege",360,1100);
+   }
+
+   ctx.fillStyle=glow[1];
+   ctx.font="bold 25px Arial";
+   ctx.fillText("777 AI · PREMIUM VIDEO",360,1225);
+
+   if(t<1){
+    requestAnimationFrame(draw);
+   }else{
+    recorder.stop();
+   }
   }
+
+  status.textContent="Video mit Musik wird erstellt ... bitte 15 Sekunden warten.";
+  save.style.display="none";
+  recorder.start();
+  source.start();
+  requestAnimationFrame(draw);
+
+ }catch(error){
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  if(audioCtx&&audioCtx.state!=="closed")audioCtx.close();
+  status.textContent="Audio- oder Videoexport auf diesem Gerät nicht verfügbar. Bitte versuche es in Safari.";
  }
- status.textContent="Video wird erstellt ... bitte 15 Sekunden warten.";
- save.style.display="none";
- requestAnimationFrame(draw);
 }
+
 function speakAd(){
- const product=document.getElementById("product").value || "Eurodet";
- const benefit=document.getElementById("benefit").value || "Professionelle Autopflege für dein Fahrzeug.";
+ const product=document.getElementById("product").value||"Eurodet";
+ const benefit=document.getElementById("benefit").value||"Professionelle Autopflege für dein Fahrzeug.";
  const text=product+". "+benefit+" Entdecke den Unterschied. Jetzt ausprobieren!";
 
  speechSynthesis.cancel();
@@ -216,6 +296,7 @@ function speakAd(){
  voice.pitch=1;
  speechSynthesis.speak(voice);
 }
+
 function saveVideo(){
  if(!videoBlob)return;
  const ext=videoBlob.type.includes("mp4")?"mp4":"webm";
@@ -231,4 +312,3 @@ function saveVideo(){
 </script>
 </body>
 </html>
-
