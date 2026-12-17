@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>777 AI</title>
+<style>
+body{margin:0;padding:24px;background:#100d20;color:white;font-family:Arial}
+main{max-width:500px;margin:auto}
+h1{color:#c7a2ff;text-align:center;font-size:38px}
+p{color:#c9c3d8}
+input,textarea,select,button{box-sizing:border-box;width:100%;padding:14px;margin:9px 0;border-radius:10px;border:1px solid #554477;font-size:16px}
+input,textarea,select{background:#211a35;color:white}
+button{background:#8c55d9;color:white;font-weight:bold;border:0}
+#result{background:#211a35;padding:15px;border-radius:10px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>777 AI</h1>
+<p style="text-align:center">Dein persönlicher Werbe-Assistent</p>
+<label>Produktname</label>
+<input id="product" placeholder="z.B. Eurodet Plurix">
+<label>Produktvorteil</label>
+<textarea id="benefit" placeholder="Was macht das Produkt besonders?"></textarea>
+<label>Video-Stil</label>
+<select id="style">
+<option>Premium und luxuriös</option>
+<option>Sportlich und dynamisch</option>
+<option>Professionelle Autopflege</option>
+</select>
+<button onclick="generate()">Werbetext erstellen</button>
+<h3>Dein deutscher Werbetext:</h3>
+<div id="result">Hier erscheint dein Werbetext.</div>
+<button onclick="copyText()">Text kopieren</button>
+</main>
+<script>
+function generate(){
+let p=document.getElementById('product').value.trim()||'Unser Produkt';
+let b=document.getElementById('benefit').value.trim()||'Qualität und Pflege für dein Auto';
+let s=document.getElementById('style').value;
+document.getElementById('result').textContent=
+'✨ '+p+' ✨\n\n'+b+'\n\n'+
+'Entdecke den Unterschied – professionelle Pflege für dein Fahrzeug!\n\n'+
+'🔥 Jetzt ausprobieren!\n\n#Autopflege #Auto #Eurodet #777AI';
+}
+function copyText(){
+let t=document.getElementById('result').textContent;
+if(navigator.clipboard) navigator.clipboard.writeText(t);
+}
+</script>
+</body>
+</html>
