@@ -86,28 +86,36 @@ photo.addEventListener("change",function(){
 });
 
 function generate(){
+function generate(){
  const product=document.getElementById("product").value.trim();
  const benefit=document.getElementById("benefit").value.trim();
  const style=document.getElementById("style").value;
+
  if(!product || !benefit){
   alert("Bitte Produktname und Produktvorteil eingeben.");
   return;
  }
- const result=
+
+ const result =
  "🔥 "+product+" – Mehr Glanz für dein Auto!\n\n"+
  benefit+"\n\n"+
- "🎬 TIKTOK-VIDEOSKRIPT (15 Sekunden)\n"+
+ "🇩🇪 WERBETEXT:\n"+
+ "Entdecke "+product+"! "+benefit+
+ " – gönn deinem Auto die richtige Pflege!\n\n"+
+ "#Autopflege #Auto #Eurodet #CarCare";
+
+ const script =
+ "🎬 TIKTOK-VIDEOSKRIPT (15 SEKUNDEN)\n\n"+
  "0–3 Sek.: Produkt eindrucksvoll zeigen.\n"+
  "3–7 Sek.: Anwendung und Nahaufnahme.\n"+
  "7–11 Sek.: Glanz und Ergebnis zeigen.\n"+
  "11–15 Sek.: Produkt und Werbebotschaft.\n\n"+
- "🎨 Stil: "+style+"\n\n"+
- "🇩🇪 Werbetext:\n"+
- "Entdecke "+product+"! "+benefit+
- " – gönn deinem Auto die richtige Pflege!\n\n"+
- "#Autopflege #Auto #Eurodet #CarCare";
- document.getElementById("result").textContent=result;
+ "🎨 Werbestil: "+style;
+
+ document.getElementById("result").textContent =
+ result+"\n\n"+script;
 }
+
 
 function copyText(){
  const text=document.getElementById("result").textContent;
