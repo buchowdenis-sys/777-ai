@@ -6,6 +6,126 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>777 AI</title>
 <style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:22px;
+ background:#100b20;color:white;
+ font-family:Arial,sans-serif;
+}
+.container{max-width:520px;margin:auto}
+h1{text-align:center;color:#c69aff;font-size:38px}
+.subtitle{text-align:center;color:#bbb}
+.card{
+ background:#211637;padding:20px;
+ border-radius:18px;margin-top:18px;
+ border:1px solid #68449b;
+}
+label{display:block;margin:15px 0 7px}
+input,textarea,select{
+ width:100%;padding:13px;border-radius:10px;
+ border:1px solid #76549c;background:#160f25;
+ color:white;font-size:16px;
+}
+textarea{min-height:75px}
+button{
+ width:100%;padding:15px;margin-top:16px;
+ border:0;border-radius:12px;
+ background:linear-gradient(90deg,#853cff,#bd62ff);
+ color:white;font-size:17px;font-weight:bold;
+}
+#preview{width:100%;margin-top:15px;border-radius:12px;display:none}
+#result{
+ white-space:pre-wrap;line-height:1.6;
+ background:#160f25;padding:15px;
+ border-radius:12px;margin-top:15px;
+}
+.small{text-align:center;color:#aaa;font-size:12px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>777 AI</h1>
+<p class="subtitle">Dein persönlicher Werbe-Assistent</p>
+
+<div class="card">
+<h2>📸 Produktfoto</h2>
+<label>Foto vom iPhone auswählen</label>
+<input type="file" id="photo" accept="image/*">
+<img id="preview" alt="Produktfoto">
+
+<label>Produktname</label>
+<input id="product" placeholder="z.B. Eurodet Plurix">
+
+<label>Produktvorteil</label>
+<textarea id="benefit" placeholder="Was kann das Produkt?"></textarea>
+
+<label>Werbestil</label>
+<select id="style">
+<option>Premium Garage – Lila Neon</option>
+<option>Professionell und elegant</option>
+<option>Schnell und dynamisch für TikTok</option>
+<option>Vorher und Nachher</option>
+</select>
+
+<button onclick="generate()">✨ Werbung erstellen</button>
+<div id="result">Hier erscheint dein Werbetext und Videoskript.</div>
+<button onclick="copyText()">Text kopieren</button>
+</div>
+<p class="small">777 AI · Deine kreative Werbe-Werkstatt</p>
+</div>
+
+<script>
+const photo=document.getElementById("photo");
+photo.addEventListener("change",function(){
+ const file=this.files[0];
+ if(file){
+  const preview=document.getElementById("preview");
+  preview.src=URL.createObjectURL(file);
+  preview.style.display="block";
+ }
+});
+
+function generate(){
+ const product=document.getElementById("product").value.trim();
+ const benefit=document.getElementById("benefit").value.trim();
+ const style=document.getElementById("style").value;
+ if(!product || !benefit){
+  alert("Bitte Produktname und Produktvorteil eingeben.");
+  return;
+ }
+ const result=
+ "🔥 "+product+" – Mehr Glanz für dein Auto!\n\n"+
+ benefit+"\n\n"+
+ "🎬 TIKTOK-VIDEOSKRIPT (15 Sekunden)\n"+
+ "0–3 Sek.: Produkt eindrucksvoll zeigen.\n"+
+ "3–7 Sek.: Anwendung und Nahaufnahme.\n"+
+ "7–11 Sek.: Glanz und Ergebnis zeigen.\n"+
+ "11–15 Sek.: Produkt und Werbebotschaft.\n\n"+
+ "🎨 Stil: "+style+"\n\n"+
+ "🇩🇪 Werbetext:\n"+
+ "Entdecke "+product+"! "+benefit+
+ " – gönn deinem Auto die richtige Pflege!\n\n"+
+ "#Autopflege #Auto #Eurodet #CarCare";
+ document.getElementById("result").textContent=result;
+}
+
+function copyText(){
+ const text=document.getElementById("result").textContent;
+ navigator.clipboard.writeText(text)
+ .then(()=>alert("Text kopiert!"))
+ .catch(()=>alert("Bitte Text markieren und kopieren."));
+}
+</script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>777 AI</title>
+<style>
 body{margin:0;padding:24px;background:#100d20;color:white;font-family:Arial}
 main{max-width:500px;margin:auto}
 h1{color:#c7a2ff;text-align:center;font-size:38px}
