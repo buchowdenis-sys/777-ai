@@ -4,26 +4,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>777 AI</title>
+<title>777 AI Video Studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:22px;background:#100b20;color:white;font-family:Arial}
+body{margin:0;padding:20px;background:#100b20;color:white;font-family:Arial}
 main{max-width:520px;margin:auto}
-h1{text-align:center;color:#c69aff;font-size:38px}
+h1{text-align:center;color:#c69aff;font-size:36px}
 p{text-align:center;color:#bbb}
-.card{background:#211637;padding:20px;border-radius:18px;border:1px solid #68449b}
+.card{background:#211637;padding:18px;border-radius:18px;border:1px solid #68449b}
 label{display:block;margin:15px 0 7px}
 input,textarea,select{width:100%;padding:13px;border-radius:10px;border:1px solid #76549c;background:#160f25;color:white;font-size:16px}
-textarea{min-height:75px}
-button{width:100%;padding:15px;margin-top:16px;border:0;border-radius:12px;background:linear-gradient(90deg,#853cff,#bd62ff);color:white;font-size:17px;font-weight:bold}
+button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:12px;background:linear-gradient(90deg,#853cff,#bd62ff);color:white;font-size:17px;font-weight:bold}
 #preview{width:100%;margin-top:15px;border-radius:12px;display:none}
-.output{white-space:pre-wrap;line-height:1.6;background:#160f25;padding:15px;border-radius:12px;margin-top:12px}
+.output{white-space:pre-wrap;line-height:1.5;background:#160f25;padding:12px;border-radius:10px;margin-top:12px}
+canvas{width:100%;margin-top:15px;border-radius:12px;display:none}
 </style>
 </head>
 <body>
 <main>
 <h1>777 AI</h1>
-<p>Dein persönlicher Werbe-Assistent</p>
+<p>Dein persönliches Video Studio</p>
 <div class="card">
 <h2>📸 Produktfoto</h2>
 <label>Foto vom iPhone auswählen</label>
@@ -31,78 +31,192 @@ button{width:100%;padding:15px;margin-top:16px;border:0;border-radius:12px;backg
 <img id="preview" alt="Produktfoto">
 
 <label>Produktname</label>
-<input id="product" placeholder="z.B. Eurodet Plurix">
+<input id="product" value="Eurodet Plurix">
 
 <label>Produktvorteil</label>
-<textarea id="benefit" placeholder="Was kann das Produkt?"></textarea>
+<textarea id="benefit" placeholder="Produktvorteil eingeben"></textarea>
 
-<label>Werbestil</label>
+<label>Videostil</label>
 <select id="style">
-<option>Premium Garage – Lila Neon</option>
-<option>Professionell und elegant</option>
-<option>Schnell und dynamisch für TikTok</option>
-<option>Vorher und Nachher</option>
+<option value="purple">Premium Garage – Lila Neon</option>
+<option value="gold">Luxury Gold</option>
+<option value="blue">Cool Blue</option>
 </select>
 
-<button onclick="generate()">✨ Werbung erstellen</button>
-
-<h3>🇩🇪 Werbetext</h3>
-<div id="result" class="output">Hier erscheint dein Werbetext.</div>
-
-<h3>🎬 TikTok Videoskript – 15 Sekunden</h3>
-<div id="script" class="output">Hier erscheint dein Videoskript.</div>
-
-<button onclick="copyText()">Text kopieren</button>
+<button onclick="makeVideo()">🎬 Video erstellen – 15 Sekunden</button>
+<div id="status" class="output">Lade ein Foto und starte dein Video.</div>
+<canvas id="canvas" width="720" height="1280"></canvas>
+<button id="save" style="display:none" onclick="saveVideo()">⬇️ Video speichern</button>
 </div>
-<p>777 AI · Deine kreative Werbe-Werkstatt</p>
+<p>777 AI · Video Studio</p>
 </main>
 
 <script>
 const photo=document.getElementById("photo");
-photo.addEventListener("change",function(){
- const file=this.files[0];
- if(file){
-  const preview=document.getElementById("preview");
-  preview.src=URL.createObjectURL(file);
+const preview=document.getElementById("preview");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+let image=null, videoBlob=null;
+
+photo.addEventListener("change",()=>{
+ const file=photo.files[0];
+ if(!file)return;
+ image=new Image();
+ image.onload=()=>{
+  preview.src=image.src;
   preview.style.display="block";
- }
+  document.getElementById("status").textContent="Foto bereit. Du kannst dein Video erstellen.";
+ };
+ image.src=URL.createObjectURL(file);
 });
 
-function generate(){
- const product=document.getElementById("product").value.trim();
- const benefit=document.getElementById("benefit").value.trim();
- const style=document.getElementById("style").value;
-
- if(!product || !benefit){
-  alert("Bitte Produktname und Produktvorteil eingeben.");
+function makeVideo(){
+ if(!image){
+  alert("Bitte zuerst ein Produktfoto auswählen.");
+  return;
+ }
+ if(!canvas.captureStream || !window.MediaRecorder){
+  document.getElementById("status").textContent=
+  "Dein Browser unterstützt den Videoexport leider nicht. Bitte versuche es in Safari.";
   return;
  }
 
- document.getElementById("result").textContent=
- "✨ "+product+" ✨\n\n"+
- benefit+"\n\n"+
- "Entdecke den Unterschied – professionelle Pflege für dein Fahrzeug!\n\n"+
- "🔥 Jetzt ausprobieren!\n\n"+
- "#Autopflege #Auto #Eurodet #777AI";
+ const status=document.getElementById("status");
+ const save=document.getElementById("save");
+ const name=document.getElementById("product").value||"Produkt";
+ const benefit=document.getElementById("benefit").value;
+ const style=document.getElementById("style").value;
+ const colors={
+  purple:["#a94cff","#e6c6ff"],
+  gold:["#d6a542","#fff0b0"],
+  blue:["#36aaff","#c5efff"]
+ };
+ const glow=colors[style];
+ const stream=canvas.captureStream(24);
+ let options={};
+ if(MediaRecorder.isTypeSupported("video/mp4")){
+  options.mimeType="video/mp4";
+ }else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9")){
+  options.mimeType="video/webm;codecs=vp9";
+ }else if(MediaRecorder.isTypeSupported("video/webm")){
+  options.mimeType="video/webm";
+ }
+ let recorder;
+ try{
+  recorder=new MediaRecorder(stream,options);
+ }catch(e){
+  status.textContent="Videoexport auf diesem Gerät nicht verfügbar.";
+  return;
+ }
 
- document.getElementById("script").textContent=
- "0–3 SEKUNDEN: Produkt eindrucksvoll zeigen.\n\n"+
- "3–7 SEKUNDEN: Anwendung und Nahaufnahme zeigen.\n\n"+
- "7–11 SEKUNDEN: Glanz und Ergebnis zeigen.\n\n"+
- "11–15 SEKUNDEN: Produkt präsentieren und Werbebotschaft einblenden.\n\n"+
- "WERBESTIL: "+style;
+ const chunks=[];
+ recorder.ondataavailable=e=>{
+  if(e.data && e.data.size)chunks.push(e.data);
+ };
+ recorder.onstop=()=>{
+  videoBlob=new Blob(chunks,{type:recorder.mimeType});
+  save.style.display="block";
+  status.textContent="Fertig! Dein 15-Sekunden-Video ist bereit.";
+  stream.getTracks().forEach(t=>t.stop());
+ };
+ recorder.start();
+
+ const W=720,H=1280;
+ const duration=15000;
+ const start=performance.now();
+
+ function draw(now){
+  const t=Math.min((now-start)/duration,1);
+  ctx.fillStyle="#100b20";
+  ctx.fillRect(0,0,W,H);
+
+  // Soft background glow
+  const bg=ctx.createRadialGradient(360,570,80,360,570,700);
+  bg.addColorStop(0,glow[0]);
+  bg.addColorStop(1,"#100b20");
+  ctx.globalAlpha=.22;
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=1;
+
+  // Original photo stays still
+  const scale=Math.min(620/image.width,850/image.height);
+  const iw=image.width*scale;
+  const ih=image.height*scale;
+  ctx.drawImage(image,(W-iw)/2,190+(850-ih)/2,iw,ih);
+
+  // Moving light particles around the product
+  for(let i=0;i<35;i++){
+   const x=(i*137+now*.035)%W;
+   const y=(i*197+now*.055)%H;
+   const alpha=.25+.65*Math.abs(Math.sin(now*.002+i));
+   ctx.globalAlpha=alpha;
+   ctx.fillStyle=glow[1];
+   ctx.beginPath();
+   ctx.arc(x,y,1.5+(i%3),0,Math.PI*2);
+   ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // Moving light beam
+  const beamX=(now*.12)%(W+300)-150;
+  const beam=ctx.createLinearGradient(beamX-80,0,beamX+80,0);
+  beam.addColorStop(0,"transparent");
+  beam.addColorStop(.5,glow[1]);
+  beam.addColorStop(1,"transparent");
+  ctx.globalAlpha=.16;
+  ctx.fillStyle=beam;
+  ctx.fillRect(0,150,W,900);
+  ctx.globalAlpha=1;
+
+  // Ad text
+  ctx.textAlign="center";
+  ctx.fillStyle=glow[1];
+  ctx.font="bold 38px Arial";
+  ctx.fillText(name.toUpperCase(),360,1050);
+  ctx.fillStyle="white";
+  ctx.font="26px Arial";
+  if(benefit){
+   const words=benefit.split(" ");
+   let line="", y=1100;
+   for(const word of words){
+    if(ctx.measureText(line+" "+word).width>620){
+     ctx.fillText(line,360,y);
+     y+=36;line=word;
+    }else line+=(line?" ":"")+word;
+   }
+   if(line)ctx.fillText(line,360,y);
+  }else{
+   ctx.fillText("Professionelle Autopflege",360,1100);
+  }
+  ctx.fillStyle=glow[1];
+  ctx.font="bold 25px Arial";
+  ctx.fillText("777 AI  ·  PREMIUM VIDEO",360,1225);
+
+  if(t<1){
+   requestAnimationFrame(draw);
+  }else{
+   recorder.stop();
+  }
+ }
+ status.textContent="Video wird erstellt ... bitte 15 Sekunden warten.";
+ save.style.display="none";
+ requestAnimationFrame(draw);
 }
 
-function copyText(){
- const text=
- "WERBETEXT:\n"+
- document.getElementById("result").textContent+
- "\n\nVIDEOSKRIPT:\n"+
- document.getElementById("script").textContent;
- navigator.clipboard.writeText(text)
- .then(()=>alert("Text kopiert!"))
- .catch(()=>alert("Bitte Text markieren und kopieren."));
+function saveVideo(){
+ if(!videoBlob)return;
+ const ext=videoBlob.type.includes("mp4")?"mp4":"webm";
+ const url=URL.createObjectURL(videoBlob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="777-AI-Werbevideo."+ext;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 </script>
 </body>
 </html>
+
