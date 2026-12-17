@@ -203,7 +203,18 @@ function makeVideo(){
  save.style.display="none";
  requestAnimationFrame(draw);
 }
+function speakAd(){
+ const product=document.getElementById("product").value || "Eurodet";
+ const benefit=document.getElementById("benefit").value || "Professionelle Autopflege für dein Fahrzeug.";
+ const text=product+". "+benefit+" Entdecke den Unterschied. Jetzt ausprobieren!";
 
+ speechSynthesis.cancel();
+ const voice=new SpeechSynthesisUtterance(text);
+ voice.lang="de-DE";
+ voice.rate=0.9;
+ voice.pitch=1;
+ speechSynthesis.speak(voice);
+}
 function saveVideo(){
  if(!videoBlob)return;
  const ext=videoBlob.type.includes("mp4")?"mp4":"webm";
