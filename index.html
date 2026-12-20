@@ -29,7 +29,7 @@ small{display:block;color:#aaa;margin-top:6px}
 <p>Dein persönliches Video Studio</p>
 <div class="card">
 <h2>🎬 Clips und Fotos</h2>
-<label>Clips aus Flow oder Fotos auswählen (bis zu 5)</label>
+<label>Clips aus Flow oder Fotos hinzufügen (bis zu 5)</label>
 <input type="file" id="media" accept="video/*,image/*" multiple>
 <div id="thumbs" class="output" style="display:none"></div>
 
@@ -98,25 +98,44 @@ function loadImage(f){
  });
 }
 
+function renderList(){
+ const box=$("thumbs");
+ box.innerHTML="";
+ box.style.display=items.length?"block":"none";
+ items.forEach((it,i)=>{
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0";
+  const label=document.createElement("span");
+  label.style.flex="1";
+  label.textContent=(i+1)+". "+(it.kind==="v"?"Clip":"Foto")+" – "+it.dur.toFixed(1)+" s";
+  const up=document.createElement("button"),del=document.createElement("button");
+  up.textContent="↑";del.textContent="✕";
+  for(const b of [up,del])b.style.cssText="width:44px;margin:0;padding:8px;font-size:16px";
+  up.disabled=i===0;
+  up.onclick=()=>{[items[i-1],items[i]]=[items[i],items[i-1]];renderList();};
+  del.onclick=()=>{items.splice(i,1);renderList();statusEl.textContent=items.length?"Bereit.":"Wähle Clips oder Fotos aus.";};
+  row.append(label,up,del);
+  box.appendChild(row);
+ });
+}
+
 $("media").addEventListener("change",async()=>{
- const files=[...$("media").files].slice(0,5);
- items=[];
- const lines=[];
+ const files=[...$("media").files];
+ $("media").value="";
  for(const f of files){
+  if(items.length>=5){alert("Maximal 5 Dateien.");break;}
   try{
    if(f.type.startsWith("video")){
     const v=await loadVideo(f);
-    const dur=Math.min(v.duration||5,10);
-    items.push({kind:"v",el:v,file:f,dur});
-    lines.push((items.length)+". Clip – "+dur.toFixed(1)+" s");
+    items.push({kind:"v",el:v,file:f,dur:Math.min(v.duration||5,10)});
    }else{
     const im=await loadImage(f);
-    if(im){items.push({kind:"i",el:im,file:f,dur:3});lines.push((items.length)+". Foto – 3 s");}
+    if(im)items.push({kind:"i",el:im,file:f,dur:3});
+    else alert("Datei nicht lesbar: "+f.name);
    }
-  }catch(e){lines.push("Datei nicht lesbar: "+f.name);}
+  }catch(e){alert("Datei nicht lesbar: "+f.name);}
  }
- $("thumbs").style.display=lines.length?"block":"none";
- $("thumbs").textContent=lines.join("\n");
+ renderList();
  statusEl.textContent=items.length?"Bereit. Du kannst dein Video erstellen.":"Keine Datei erkannt.";
 });
 
