@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>777 AI Video Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#100b20;color:white;font-family:Arial}
+main{max-width:520px;margin:auto}
+h1{text-align:center;color:#c69aff;font-size:36px}
+p{text-align:center;color:#bbb}
+.card{background:#211637;padding:18px;border-radius:18px;border:1px solid #68449b}
+label{display:block;margin:15px 0 7px}
+input,textarea,select{width:100%;padding:13px;border-radius:10px;border:1px solid #76549c;background:#160f25;color:white;font-size:16px}
+button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:12px;background:linear-gradient(90deg,#853cff,#bd62ff);color:white;font-size:17px;font-weight:bold}
+button:disabled{opacity:.5}
+.row{display:flex;align-items:center;gap:10px;margin-top:16px}
+.row input{width:22px;height:22px;flex:none}
+.row label{margin:0}
+#thumbs{display:flex;gap:8px;margin-top:12px;overflow-x:auto}
+#thumbs img{height:80px;border-radius:8px;flex:none}
+.output{white-space:pre-wrap;line-height:1.5;background:#160f25;padding:12px;border-radius:10px;margin-top:12px}
+canvas,video{width:100%;margin-top:15px;border-radius:12px;display:none;background:#100b20}
+</style>
+</head>
+<body>
+<main>
+<h1>777 AI</h1>
+<p>Dein persönliches Video Studio</p>
+<div class="card">
+<h2>📸 Produktfotos</h2>
+<label>Fotos vom iPhone auswählen (bis zu 5)</label>
+<input type="file" id="photo" accept="image/*" multiple>
+<div id="thumbs"></div>
+
+<label>Produktname</label>
+<input id="product" value="Eurodet Plurix">
+
+<label>Produktvorteil</label>
+<textarea id="benefit" placeholder="Produktvorteil eingeben"></textarea>
+
+<label>Videostil</label>
+<select id="style">
+<option value="purple">Premium Garage – Lila Neon</option>
+<option value="gold">Luxury Gold</option>
+<option value="blue">Cool Blue</option>
+</select>
+
+<div class="row"><input type="checkbox" id="musicOn" checked><label for="musicOn">Musik im Video</label></div>
+
+<button id="make" onclick="makeVideo()">🎬 Video erstellen – 15 Sekunden</button>
+<div id="status" class="output">Lade ein Foto und starte dein Video.</div>
+<canvas id="canvas" width="720" height="1280"></canvas>
+<video id="out" controls playsinline></video>
+<button onclick="speakAd()">🔊 Deutsche Werbung anhören</button>
+<button id="save" style="display:none" onclick="saveVideo()">⬇️ Video speichern</button>
+</div>
+<p>777 AI · Video Studio</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const photo=$("photo"),thumbs=$("thumbs"),canvas=$("canvas"),ctx=canvas.getContext("2d");
+const status=$("status"),save=$("save"),out=$("out"),makeBtn=$("make");
+let images=[],videoBlob=null;
+
+photo.addEventListener("change",async()=>{
+ const files=[...photo.files].slice(0,5);
+ if(!files.length)return;
+ images=await Promise.all(files.map(f=>new Promise(res=>{
+  const im=new Image();
+  im.onload=()=>res(im);
+  im.src=URL.createObjectURL(f);
+ })));
+ thumbs.innerHTML="";
+ images.forEach(im=>{const t=document.createElement("img");t.src=im.src;thumbs.appendChild(t);});
+ status.textContent=images.length+" Foto(s) bereit. Du kannst dein Video erstellen.";
+});
+
+function createMusic(audioCtx){
+ const duration=15,rate=audioCtx.sampleRate;
+ const buffer=audioCtx.createBuffer(1,rate*duration,rate);
+ const data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++){
+  const t=i/rate,beat=t%0.5;
+  let sound=0;
+  if(beat<0.18){
+   const phase=2*Math.PI*(55*beat+1.4*(1-Math.exp(-beat*20)));
+   sound+=Math.sin(phase)*Math.exp(-beat*19)*0.75;
+  }
+  const snare=t%1;
+  if(snare>0.5&&snare<0.62)sound+=(Math.random()*2-1)*Math.exp(-(snare-0.5)*55)*0.20;
+  const hat=t%0.25;
+  if(hat<0.025)sound+=(Math.random()*2-1)*Math.exp(-hat*150)*0.09;
+  sound+=Math.sin(2*Math.PI*82*t)*0.12;
+  const fade=Math.min(1,(duration-t)/0.5);
+  data[i]=Math.max(-1,Math.min(1,sound*fade));
+ }
+ return buffer;
+}
+
+async function makeVideo(){
+ if(!images.length){alert("Bitte zuerst ein Produktfoto auswählen.");return;}
+ if(!canvas.captureStream||!window.MediaRecorder){
+  status.textContent="Videoexport wird von diesem Browser nicht unterstützt. Bitte versuche es in Safari.";
+  return;
+ }
+
+ const name=$("product").value||"Produkt";
+ const benefit=$("benefit").value;
+ const colors={purple:["#a94cff","#e6c6ff"],gold:["#d6a542","#fff0b0"],blue:["#36aaff","#c5efff"]};
+ const glow=colors[$("style").value];
+ const withMusic=$("musicOn").checked;
+
+ let audioCtx=null,stream=null,source=null;
+ makeBtn.disabled=true;
+ save.style.display="none";
+ out.style.display="none";
+ out.removeAttribute("src");
+
+ try{
+  stream=canvas.captureStream(24);
+
+  if(withMusic){
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)throw new Error("Audio nicht verfügbar");
+   audioCtx=new AC();
+   await audioCtx.resume();
+   source=audioCtx.createBufferSource();
+   const volume=audioCtx.createGain();
+   const destination=audioCtx.createMediaStreamDestination();
+   source.buffer=createMusic(audioCtx);
+   volume.gain.value=0.65;
+   source.connect(volume);
+   volume.connect(destination);
+   stream.addTrack(destination.stream.getAudioTracks()[0]);
+  }
+
+  const options={};
+  if(MediaRecorder.isTypeSupported("video/mp4"))options.mimeType="video/mp4";
+  else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9"))options.mimeType="video/webm;codecs=vp9";
+  else if(MediaRecorder.isTypeSupported("video/webm"))options.mimeType="video/webm";
+
+  const recorder=new MediaRecorder(stream,options);
+  const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  recorder.onerror=()=>{
+   status.textContent="Fehler beim Videoexport. Bitte erneut versuchen.";
+   makeBtn.disabled=false;
+  };
+  recorder.onstop=()=>{
+   videoBlob=new Blob(chunks,{type:recorder.mimeType});
+   out.src=URL.createObjectURL(videoBlob);
+   canvas.style.display="none";
+   out.style.display="block";
+   save.style.display="block";
+   makeBtn.disabled=false;
+   status.textContent="Fertig! Dein Video ist bereit.";
+   stream.getTracks().forEach(t=>t.stop());
+   if(audioCtx)audioCtx.close();
+  };
+
+  const W=720,H=1280,D=15000,n=images.length,sd=D/n;
+  const start=performance.now();
+
+  function wrap(text,x,y,maxW,lh){
+   const words=text.split(" ");
+   let line="";
+   for(const w of words){
+    const test=line?line+" "+w:w;
+    if(ctx.measureText(test).width>maxW&&line){
+     ctx.fillText(line,x,y);y+=lh;line=w;
+    }else line=test;
+   }
+   if(line)ctx.fillText(line,x,y);
+  }
+
+  function draw(now){
+   const el=Math.min(now-start,D);
+
+   ctx.globalAlpha=1;
+   ctx.fillStyle="#100b20";
+   ctx.fillRect(0,0,W,H);
+   const bg=ctx.createRadialGradient(360,570,80,360,570,700);
+   bg.addColorStop(0,glow[0]);
+   bg.addColorStop(1,"#100b20");
+   ctx.globalAlpha=.22;
+   ctx.fillStyle=bg;
+   ctx.fillRect(0,0,W,H);
+   ctx.globalAlpha=1;
+
+   // Photo scene: slow zoom and drift, soft fade between photos
+   const i=Math.min(n-1,Math.floor(el/sd));
+   const local=el-i*sd;
+   const u=local/sd;
+   const im=images[i];
+   const sc=Math.min(620/im.width,850/im.height);
+   const zoom=1+0.14*u;
+   const iw=im.width*sc*zoom,ih=im.height*sc*zoom;
+   const pan=(i%2?-1:1)*36*(u-.5);
+   const a=Math.max(0,Math.min(1,local/500,(sd-local)/500));
+   ctx.save();
+   ctx.beginPath();
+   ctx.rect(50,190,620,850);
+   ctx.clip();
+   ctx.globalAlpha=a;
+   ctx.drawImage(im,(W-iw)/2+pan,190+(850-ih)/2,iw,ih);
+   ctx.restore();
+
+   // Light particles
+   for(let k=0;k<35;k++){
+    const x=(k*137+now*.035)%W,y=(k*197+now*.055)%H;
+    ctx.globalAlpha=.25+.65*Math.abs(Math.sin(now*.002+k));
+    ctx.fillStyle=glow[1];
+    ctx.beginPath();
+    ctx.arc(x,y,1.5+(k%3),0,Math.PI*2);
+    ctx.fill();
+   }
+
+   // Light beam
+   const beamX=(now*.12)%(W+300)-150;
+   const beam=ctx.createLinearGradient(beamX-80,0,beamX+80,0);
+   beam.addColorStop(0,"transparent");
+   beam.addColorStop(.5,glow[1]);
+   beam.addColorStop(1,"transparent");
+   ctx.globalAlpha=.16;
+   ctx.fillStyle=beam;
+   ctx.fillRect(0,150,W,900);
+
+   // Text fades in at the start
+   ctx.globalAlpha=Math.min(1,el/900);
+   ctx.textAlign="center";
+   ctx.fillStyle=glow[1];
+   ctx.font="bold 38px Arial";
+   ctx.fillText(name.toUpperCase(),360,1085);
+   ctx.fillStyle="white";
+   ctx.font="26px Arial";
+   wrap(benefit||"Professionelle Autopflege",360,1130,620,36);
+   ctx.fillStyle=glow[1];
+   ctx.font="bold 25px Arial";
+   ctx.fillText("777 AI · PREMIUM VIDEO",360,1240);
+   ctx.globalAlpha=1;
+
+   if(now-start<D)requestAnimationFrame(draw);
+   else recorder.stop();
+  }
+
+  status.textContent="Video wird erstellt ... bitte 15 Sekunden warten.";
+  canvas.style.display="block";
+  recorder.start();
+  if(source)source.start();
+  requestAnimationFrame(draw);
+
+ }catch(error){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  if(audioCtx&&audioCtx.state!=="closed")audioCtx.close();
+  makeBtn.disabled=false;
+  canvas.style.display="none";
+  status.textContent="Export auf diesem Gerät nicht verfügbar. Bitte versuche es in Safari oder ohne Musik.";
+ }
+}
+
+function speakAd(){
+ const product=$("product").value||"Eurodet";
+ const benefit=$("benefit").value||"Professionelle Autopflege für dein Fahrzeug.";
+ const voice=new SpeechSynthesisUtterance(product+". "+benefit+" Entdecke den Unterschied. Jetzt ausprobieren!");
+ speechSynthesis.cancel();
+ voice.lang="de-DE";
+ voice.rate=0.9;
+ speechSynthesis.speak(voice);
+}
+
+function saveVideo(){
+ if(!videoBlob)return;
+ const ext=videoBlob.type.includes("mp4")?"mp4":"webm";
+ const url=URL.createObjectURL(videoBlob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="777-AI-Werbevideo."+ext;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+</script>
+</body>
+</html>
