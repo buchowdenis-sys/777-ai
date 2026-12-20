@@ -42,8 +42,8 @@ small{display:block;color:#aaa;margin-top:6px}
 <label>Schlusszeile (optional, z. B. Jetzt kaufen)</label>
 <input id="endtext" placeholder="Telefon, Preis oder Aufruf">
 
-<label>Sprecher-Audio (optional)</label>
-<input type="file" id="voice" accept="audio/*">
+<label>Sprecher-Audio (optional, auch ein Video mit deiner Stimme)</label>
+<input type="file" id="voice" accept="audio/*,video/*">
 
 <label>Logo (optional)</label>
 <input type="file" id="logo" accept="image/*">
@@ -184,7 +184,7 @@ async function makeVideo(){
  out.removeAttribute("src");
  statusEl.textContent="Dateien werden vorbereitet ...";
 
- let audioCtx=null,stream=null,dest=null,voiceBuf=null;
+ let audioCtx=null,stream=null,dest=null,voiceEl=null;
  try{
   for(const it of items){if(it.kind==="v")it.el=await loadVideo(it.file);}
   const mainEnd=items.reduce((s,i)=>s+i.dur,0);
@@ -197,8 +197,10 @@ async function makeVideo(){
    await audioCtx.resume();
    dest=audioCtx.createMediaStreamDestination();
    if(voiceFile){
-    voiceBuf=await audioCtx.decodeAudioData(await voiceFile.arrayBuffer());
-    total=Math.max(total,voiceBuf.duration+0.8);
+    voiceEl=await loadVideo(voiceFile);
+    voiceEl.muted=false;
+    audioCtx.createMediaElementSource(voiceEl).connect(dest);
+    total=Math.max(total,(voiceEl.duration||0)+0.8);
    }
    if(keepSound){
     for(const it of items){
@@ -229,6 +231,7 @@ async function makeVideo(){
    statusEl.textContent="Fertig! Dein Video ist bereit.";
    stream.getTracks().forEach(t=>t.stop());
    items.forEach(it=>{if(it.kind==="v")it.el.pause();});
+   if(voiceEl)voiceEl.pause();
    if(audioCtx)audioCtx.close();
   };
 
@@ -305,12 +308,11 @@ async function makeVideo(){
    if(music){
     const ms=audioCtx.createBufferSource(),g=audioCtx.createGain();
     ms.buffer=createMusic(audioCtx,total);
-    g.gain.value=voiceBuf?0.25:0.6;
+    g.gain.value=voiceEl?0.25:0.6;
     ms.connect(g);g.connect(dest);ms.start(t0);
    }
-   if(voiceBuf){
-    const vs=audioCtx.createBufferSource();
-    vs.buffer=voiceBuf;vs.connect(dest);vs.start(t0+0.3);
+   if(voiceEl){
+    setTimeout(()=>{voiceEl.currentTime=0;voiceEl.play().catch(()=>{});},300);
    }
   }
   start=performance.now();
@@ -321,7 +323,7 @@ async function makeVideo(){
   if(audioCtx&&audioCtx.state!=="closed")audioCtx.close();
   makeBtn.disabled=false;
   canvas.style.display="none";
-  statusEl.textContent="Export hat nicht geklappt. Versuche es in Safari, ohne Originalton oder ohne Musik.";
+  statusEl.textContent="Export hat nicht geklappt ("+(error&&error.message?error.message:"unbekannter Fehler")+"). Versuche es in Safari, ohne Originalton oder ohne Musik.";
  }
 }
 
