@@ -21,13 +21,23 @@ button:disabled{opacity:.5}
 .output{white-space:pre-wrap;line-height:1.5;background:#160f25;padding:12px;border-radius:10px;margin-top:12px}
 canvas,video{width:100%;margin-top:15px;border-radius:12px;display:none;background:#100b20}
 small{display:block;color:#aaa;margin-top:6px}
+.tabs{display:flex;gap:10px;margin-bottom:14px}
+.tabs button{margin:0;opacity:.55}
+.tabs button.on{opacity:1}
+#genimg{width:100%;margin-top:14px;border-radius:12px;display:none}
 </style>
 </head>
 <body>
 <main>
 <h1>777 AI</h1>
 <p>Dein persönliches Video Studio</p>
-<div class="card">
+
+<div class="tabs">
+<button id="tbV" class="on" onclick="showTab('video')">🎬 Video</button>
+<button id="tbP" onclick="showTab('photo')">🖼️ Fotos</button>
+</div>
+
+<div id="tabVideo" class="card">
 <h2>🎬 Clips und Fotos</h2>
 <label>Clips aus Flow oder Fotos hinzufügen (bis zu 5)</label>
 <input type="file" id="media" accept="video/*,image/*" multiple>
@@ -71,14 +81,51 @@ small{display:block;color:#aaa;margin-top:6px}
 <button onclick="speakAd()">🔊 Deutsche Werbung anhören</button>
 <button id="save" style="display:none" onclick="saveVideo()">⬇️ Video speichern</button>
 </div>
+
+<div id="tabPhoto" class="card" style="display:none">
+<h2>🖼️ KI-Fotos</h2>
+<label>Beschreibe dein Bild</label>
+<textarea id="prompt" rows="3" placeholder="z. B. glänzendes schwarzes Auto in einer Neon-Garage"></textarea>
+
+<label>Stil</label>
+<select id="gstyle">
+<option value="ad">Werbe-Produktfoto</option>
+<option value="real">Realistisch</option>
+<option value="art">Illustration</option>
+</select>
+
+<label>Format</label>
+<select id="gformat">
+<option value="576x1024">Hochformat (für Video)</option>
+<option value="1024x1024">Quadrat</option>
+<option value="1024x576">Querformat</option>
+</select>
+
+<button id="genBtn" onclick="genPhoto()">✨ Bild erstellen</button>
+<div id="genStatus" class="output">Beschreibe ein Bild und tippe auf „Bild erstellen“.</div>
+<img id="genimg" alt="KI-Bild">
+<div id="genActions" style="display:none">
+<button onclick="addGenToVideo()">➕ Zum Video hinzufügen</button>
+<button onclick="saveGen()">⬇️ Bild speichern</button>
+</div>
+<small>Die Bilder kommen von einem kostenlosen Online-Dienst (Pollinations). Dafür braucht es Internet.</small>
+</div>
+
 <p>777 AI · Video Studio</p>
 </main>
 
 <script>
 const $=id=>document.getElementById(id);
-const canvas=$("canvas"),ctx=canvas.getContext("2d"),W=720,H=1280;
+const canvas=$("canvas"),ctx=canvas.getContext("2d"),W=720,H=1280,TR=0.6;
 const statusEl=$("statusEl"),save=$("save"),out=$("out"),makeBtn=$("make");
-let items=[],logo=null,videoBlob=null;
+let items=[],logo=null,videoBlob=null,genBlob=null;
+
+function showTab(t){
+ $("tabVideo").style.display=t==="video"?"block":"none";
+ $("tabPhoto").style.display=t==="photo"?"block":"none";
+ $("tbV").classList.toggle("on",t==="video");
+ $("tbP").classList.toggle("on",t==="photo");
+}
 
 function loadVideo(f){
  return new Promise((res,rej)=>{
@@ -144,6 +191,56 @@ $("logo").addEventListener("change",async()=>{
  logo=f?await loadImage(f):null;
 });
 
+/* ---------- KI-Fotos ---------- */
+async function genPhoto(){
+ const p=$("prompt").value.trim();
+ if(!p){alert("Bitte beschreibe das Bild.");return;}
+ const st={ad:"professional product advertisement photo, studio lighting, ",real:"photorealistic, high quality, ",art:"digital illustration, vibrant colors, "}[$("gstyle").value];
+ const [gw,gh]=$("gformat").value.split("x");
+ const seed=Math.floor(Math.random()*1000000);
+ const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(st+p)+"?width="+gw+"&height="+gh+"&nologo=true&seed="+seed;
+ $("genBtn").disabled=true;
+ $("genActions").style.display="none";
+ $("genStatus").textContent="Bild wird erstellt ... (10–30 Sekunden)";
+ try{
+  const r=await fetch(url);
+  if(!r.ok)throw new Error("Server "+r.status);
+  const b=await r.blob();
+  if(!b.type.startsWith("image"))throw new Error("keine Bilddaten");
+  genBlob=b;
+  const img=$("genimg");
+  img.src=URL.createObjectURL(b);
+  img.style.display="block";
+  $("genActions").style.display="block";
+  $("genStatus").textContent="Fertig!";
+ }catch(e){
+  $("genStatus").textContent="Bild konnte nicht erstellt werden ("+(e.message||"Fehler")+"). Bitte später erneut versuchen.";
+ }
+ $("genBtn").disabled=false;
+}
+
+async function addGenToVideo(){
+ if(!genBlob)return;
+ if(items.length>=5){alert("Maximal 5 Dateien.");return;}
+ const f=new File([genBlob],"ki-foto.jpg",{type:genBlob.type});
+ const im=await loadImage(f);
+ if(!im){alert("Bild nicht lesbar.");return;}
+ items.push({kind:"i",el:im,file:f,dur:3});
+ renderList();
+ statusEl.textContent="Bereit. Du kannst dein Video erstellen.";
+ showTab("video");
+}
+
+function saveGen(){
+ if(!genBlob)return;
+ const url=URL.createObjectURL(genBlob);
+ const a=document.createElement("a");
+ a.href=url;a.download="777-AI-Bild.jpg";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+/* ---------- Video ---------- */
 function createMusic(audioCtx,duration){
  const rate=audioCtx.sampleRate;
  const buffer=audioCtx.createBuffer(1,Math.ceil(rate*duration),rate);
@@ -180,6 +277,24 @@ function drawLogo(){
  if(!logo)return;
  const s=Math.min(200/logo.width,90/logo.height);
  ctx.drawImage(logo,W-40-logo.width*s,50,logo.width*s,logo.height*s);
+}
+
+/* zeichnet ein Foto/einen Clip mit Kamerabewegung; alpha = Überblendung */
+function drawMedia(it,u,idx,alpha,fit){
+ const m=it.el;
+ const w=it.kind==="v"?m.videoWidth:m.width,h=it.kind==="v"?m.videoHeight:m.height;
+ if(!(w&&h))return;
+ const base=fit==="fill"?Math.max(W/w,H/h):Math.min(W/w,H/h);
+ let s=base,dx=0;
+ if(it.kind==="i"){
+  const mo=idx%4;
+  if(mo===0)s=base*(1+.12*u);
+  else if(mo===1)s=base*(1.12-.12*u);
+  else{s=base*1.12;dx=(mo===2?-1:1)*(u-.5)*50;}
+ }
+ ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
+ ctx.drawImage(m,(W-w*s)/2+dx,(H-h*s)/2,w*s,h*s);
+ ctx.globalAlpha=1;
 }
 
 async function makeVideo(){
@@ -254,7 +369,7 @@ async function makeVideo(){
    if(audioCtx)audioCtx.close();
   };
 
-  let cur=-1,start=0;
+  let cur=-1,prev=-1,prevAcc=0,start=0;
   function frame(now){
    const el=(now-start)/1000;
    if(el>=total){recorder.stop();return;}
@@ -272,7 +387,8 @@ async function makeVideo(){
     let idx=0,acc=0;
     while(idx<items.length-1&&el>=acc+items[idx].dur){acc+=items[idx].dur;idx++;}
     if(idx!==cur){
-     if(cur>=0&&items[cur].kind==="v")items[cur].el.pause();
+     prev=cur;
+     prevAcc=prev>=0?acc-items[prev].dur:0;
      cur=idx;
      if(items[idx].kind==="v"){
       const v=items[idx].el;
@@ -280,13 +396,13 @@ async function makeVideo(){
       v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});});
      }
     }
-    const it=items[idx],m=it.el,u=(el-acc)/it.dur;
-    const w=it.kind==="v"?m.videoWidth:m.width,h=it.kind==="v"?m.videoHeight:m.height;
-    if(w&&h){
-     const base=fit==="fill"?Math.max(W/w,H/h):Math.min(W/w,H/h);
-     const s=base*(it.kind==="i"?1+.12*u:1);
-     ctx.drawImage(m,(W-w*s)/2,(H-h*s)/2,w*s,h*s);
+    const it=items[idx],t=el-acc;
+    if(prev>=0){
+     if(t<TR)drawMedia(items[prev],(el-prevAcc)/items[prev].dur,prev,1,fit);
+     else{if(items[prev].kind==="v")items[prev].el.pause();prev=-1;}
     }
+    drawMedia(it,t/it.dur,idx,prev>=0?t/TR:1,fit);
+
     const gr=ctx.createLinearGradient(0,880,0,H);
     gr.addColorStop(0,"rgba(16,11,32,0)");gr.addColorStop(1,"rgba(16,11,32,.85)");
     ctx.fillStyle=gr;ctx.fillRect(0,880,W,H-880);
@@ -307,6 +423,7 @@ async function makeVideo(){
     drawLogo();
    }else{
     if(cur>=0){if(items[cur].kind==="v")items[cur].el.pause();cur=-1;}
+    if(prev>=0){if(items[prev].kind==="v")items[prev].el.pause();prev=-1;}
     ctx.globalAlpha=Math.min(1,(el-mainEnd)/.5);
     ctx.fillStyle=glow[1];ctx.font="bold 54px Arial";
     wrap(name.toUpperCase(),360,560,620,64);
